@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bluff: The Harbour Light Case</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b0d0f;
+  --panel: #13171a;
+  --line: #262d32;
+  --text: #e9e4d8;
+  --dim: #8b9298;
+  --lamp: #e2b14a;
+  --mono: "Courier Prime", ui-monospace, Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.5 var(--sans); padding: 16px; }
+main { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+
+.bar { display: flex; align-items: baseline; gap: 14px; font-family: var(--mono); font-size: 0.82rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.bar .case { color: var(--lamp); }
+.ticks { margin-left: auto; display: flex; gap: 5px; }
+.ticks i { width: 22px; height: 4px; background: var(--line); }
+.ticks i.done { background: var(--lamp); }
+
+.stage { position: relative; width: min(100%, calc(58vh * 16 / 9)); margin: 0 auto; aspect-ratio: 16 / 9; background: #000; overflow: hidden; border: 1px solid var(--line); }
+.stage img, .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.stage img { opacity: 0; transform: scale(1.07); transition: opacity 2.6s ease, transform 7s cubic-bezier(.2,.6,.2,1); }
+.stage[data-lit="1"] img { opacity: 1; transform: scale(1); }
+.stage video { opacity: 0; transition: opacity .28s linear; }
+.stage[data-lit="1"] #idle { opacity: 1; transition: opacity 1.2s linear 2.8s; }
+.stage[data-live="1"] video { opacity: 1; }
+.shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(0,0,0,.82) 0%, rgba(0,0,0,0) 34%), radial-gradient(120% 90% at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,.5) 100%); }
+.tag { position: absolute; top: 10px; right: 10px; font: 400 0.72rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: #111; background: var(--lamp); padding: 3px 8px; }
+.caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 5% 4.5%; text-align: center; opacity: 0; transition: opacity .25s; }
+.caption[data-on="1"] { opacity: 1; }
+.speaker { display: block; font: 700 0.74rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--lamp); margin-bottom: 4px; min-height: 1em; }
+.caption p { margin: 0 auto; max-width: 46ch; font: 400 clamp(1rem, 2.1vw, 1.32rem)/1.35 var(--mono); text-wrap: balance; text-shadow: 0 1px 2px #000; min-height: 2.7em; }
+.caption[data-voice="detective"] p { font-style: italic; color: #cfd4d8; }
+
+.intro { position: absolute; inset: 0; display: grid; place-items: center; padding: 6%; background: #000; }
+.intro div { max-width: 56ch; display: flex; flex-direction: column; gap: 14px; }
+.intro h1 { margin: 0; font: 700 clamp(1.5rem, 4vw, 2.5rem)/1.05 var(--mono); letter-spacing: -0.01em; }
+.intro p { margin: 0; color: #c9c5bb; }
+.go { align-self: flex-start; background: var(--lamp); color: #111; border: 0; padding: 11px 20px; font: 700 0.95rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
+
+.desk { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; align-items: start; }
+.col { background: var(--panel); border: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 236px; }
+h2 { margin: 0; font: 700 0.78rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.hint { margin: 0; color: var(--dim); font-size: 0.92rem; }
+.list { display: flex; flex-direction: column; gap: 6px; }
+.q { display: flex; align-items: center; gap: 12px; text-align: left; background: transparent; border: 1px solid var(--line); padding: 10px 12px; }
+.q:hover:not(:disabled) { border-color: var(--lamp); }
+.q:disabled { cursor: default; }
+.q.asked { color: var(--dim); }
+.q .mark { margin-left: auto; font: 700 0.74rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--lamp); }
+.calls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.call { background: transparent; border: 1px solid var(--text); padding: 16px 8px; font: 700 1.05rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.call:hover { background: var(--text); color: #111; }
+.call small { display: block; margin-top: 4px; font: 400 0.74rem var(--sans); letter-spacing: 0; text-transform: none; opacity: .75; }
+.st { text-align: left; background: transparent; border: 1px solid var(--line); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.st b { font: 700 0.74rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--lamp); }
+.st span { font-family: var(--mono); font-size: 0.95rem; line-height: 1.35; }
+button.st:hover { border-color: var(--lamp); }
+.link { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--dim); text-decoration: underline; font-size: 0.9rem; }
+
+.debrief { background: var(--panel); border: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.debrief h1 { margin: 0; font: 700 1.6rem var(--mono); }
+.row { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.row q { grid-column: 1 / -1; color: var(--dim); font-family: var(--mono); font-size: 0.92rem; quotes: none; }
+.row .was { font: 700 0.78rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+.row .was.lie { color: var(--lamp); }
+.row .pts { font-family: var(--mono); min-width: 3ch; text-align: right; }
+
+@media (max-width: 760px) {
+  body { padding: 10px; }
+  .desk { grid-template-columns: 1fr; }
+  .col { min-height: 0; }
+  .calls { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage img { transition: opacity .4s; transform: none; }
+}
+
+.lineup { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.card { text-align: left; background: var(--panel); border: 1px solid var(--line); padding: 0; display: flex; flex-direction: column; }
+.card:hover:not(:disabled) { border-color: var(--lamp); }
+.card .face { aspect-ratio: 4 / 3; background: #000 center / cover no-repeat; filter: saturate(.8); }
+.card .meta { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; }
+.card b { font: 700 0.9rem var(--mono); }
+.card small { color: var(--dim); font-size: 0.8rem; }
+.card .prog { margin-top: 6px; font: 700 0.7rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--lamp); }
+.board { background: var(--panel); border: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.board h1 { margin: 0; font: 700 clamp(1.4rem, 3.4vw, 2.1rem)/1.1 var(--mono); }
+.board p { margin: 0; color: #c9c5bb; max-width: 70ch; }
+.acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.ghost { background: transparent; border: 1px solid var(--text); padding: 10px 18px; font: 700 0.9rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.ghost:hover:not(:disabled) { background: var(--text); color: #111; }
+.ghost:disabled, .go:disabled { opacity: .35; cursor: default; }
+#file { max-height: 46vh; overflow: auto; }
+.st i { font-style: normal; color: var(--dim); font-size: 0.8rem; }
+.debrief h2 { margin-top: 10px; color: var(--lamp); }
+@media (max-width: 760px) { .lineup { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <header class="bar"><span class="case" id="caseTitle"></span><span id="who"></span><span class="ticks" id="ticks"></span></header>
+
+  <section class="board" id="board">
+    <h1 id="boardTitle"></h1>
+    <div id="brief" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div class="lineup" id="lineup"></div>
+    <div class="acts"><button class="go" id="accuse" disabled>Name the killer</button><span class="hint" id="boardHint"></span></div>
+  </section>
+
+  <div class="stage" id="stage" data-lit="0" data-live="0" hidden>
+    <img id="still" alt="">
+    <video id="idle" loop muted playsinline preload="auto"></video>
+    <video id="clip" playsinline preload="auto"></video>
+    <div class="shade"></div>
+    <div class="tag" id="tag" hidden></div>
+    <div class="caption" id="caption" data-on="0"><span class="speaker" id="speaker"></span><p id="line"></p></div>
+  </div>
+
+  <section class="desk" id="desk" hidden>
+    <div class="col" id="left"></div>
+    <aside class="col">
+      <h2>Statements on file</h2>
+      <div class="list" id="file"></div>
+    </aside>
+  </section>
+
+  <section class="debrief" id="debrief" hidden></section>
+</main>
+
+<script src="game.js"></script>
+<script>
+(() => {
+  const G = window.GAME, $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const ALL = G.suspects.flatMap(p => p.questions.map(q => ({ ...q, who: p })));
+  const byId = Object.fromEntries(ALL.map(q => [q.id, q]));
+  const S = { calls: {}, met: {}, busy: false, picking: false };
+  let P = null, typing = 0;
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+
+  function say(speaker, text, seconds) {
+    const run = ++typing, words = text.split(" ");
+    $("speaker").textContent = speaker;
+    $("line").textContent = "";
+    $("caption").dataset.voice = speaker === "Detective" ? "detective" : "suspect";
+    $("caption").dataset.on = "1";
+    return new Promise(done => {
+      let i = 0;
+      const step = () => {
+        if (run !== typing) return done();
+        $("line").textContent = words.slice(0, ++i).join(" ");
+        if (i < words.length) setTimeout(step, seconds * 1000 / words.length); else done();
+      };
+      step();
+    });
+  }
+  function hush() { typing++; $("caption").dataset.on = "0"; }
+
+  function speak(src) {
+    return new Promise(done => {
+      const a = new Audio(src);
+      a.onended = a.onerror = done;
+      a.play().catch(done);
+    });
+  }
+
+  function playBeat(beat, onSpeechEnd) {
+    const v = $("clip");
+    if (!beat.clip) {
+      const t = 0.6 + beat.text.split(" ").length * 0.33;
+      $("tag").textContent = "Not filmed yet: text only"; $("tag").hidden = false;
+      return say(P.short, beat.text, t).then(() => { onSpeechEnd && onSpeechEnd(); return wait(1500); }).then(() => { $("tag").hidden = true; });
+    }
+    const lead = beat.speechStarts || 0;
+    return new Promise(done => {
+      let told = false, started = false;
+      const tell = () => { if (!told) { told = true; onSpeechEnd && onSpeechEnd(); } };
+      const begin = () => {
+        if (started) return;
+        started = true;
+        $("stage").dataset.live = "1";
+        setTimeout(() => say(P.short, beat.text, Math.max(0.4, beat.speechEnds - lead - 0.3)), lead * 1000);
+        v.ontimeupdate = () => { if (v.currentTime >= beat.speechEnds) tell(); };
+        v.onended = () => { v.ontimeupdate = v.onended = null; tell(); $("stage").dataset.live = "0"; done(); };
+        v.play().catch(() => { v.muted = true; v.play(); });
+      };
+      const seek = () => { v.addEventListener("seeked", begin, { once: true }); v.currentTime = 0; setTimeout(begin, 400); };
+      if (v.dataset.src === beat.clip && v.readyState >= 1) seek();
+      else { v.dataset.src = beat.clip; v.src = beat.clip; v.addEventListener("loadedmetadata", seek, { once: true }); }
+    });
+  }
+
+  function door() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const A = new AC(), t = A.currentTime + 0.05;
+    const thud = (at, f, len, gain) => {
+      const o = A.createOscillator(), g = A.createGain();
+      o.frequency.setValueAtTime(f, t + at); o.frequency.exponentialRampToValueAtTime(f * 0.5, t + at + len);
+      g.gain.setValueAtTime(gain, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + len);
+      o.connect(g).connect(A.destination); o.start(t + at); o.stop(t + at + len);
+    };
+    const hiss = (at, len, freq, gain) => {
+      const b = A.createBuffer(1, Math.ceil(A.sampleRate * len), A.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain();
+      s.buffer = b; f.type = "bandpass"; f.frequency.value = freq;
+      g.gain.setValueAtTime(gain, t + at); g.gain.exponentialRampToValueAtTime(0.001, t + at + len);
+      s.connect(f).connect(g).connect(A.destination); s.start(t + at);
+    };
+    hiss(0, 0.07, 2600, 0.3); thud(0.06, 95, 0.5, 0.5);
+    thud(0.95, 72, 0.14, 0.2); thud(1.45, 68, 0.14, 0.2); thud(1.95, 72, 0.14, 0.2);
+    hiss(2.5, 0.5, 520, 0.14); thud(3.1, 58, 0.3, 0.25);
+  }
+
+  const caught = q => { const c = S.calls[q.id]; return !!(c && q.lie && c.call === "lie" && c.proof === q.proof); };
+  const asked = p => p.questions.filter(q => S.calls[q.id]).length;
+
+  function ticks() {
+    $("ticks").replaceChildren(...(P ? P.questions : []).map(q => el("i", S.calls[q.id] ? "done" : "")));
+  }
+
+  function showBoard() {
+    P = null; S.busy = false; hush();
+    $("stage").hidden = true; $("desk").hidden = true; $("debrief").hidden = true; $("board").hidden = false;
+    $("stage").dataset.lit = "0"; $("stage").dataset.live = "0";
+    $("idle").pause(); $("clip").pause();
+    $("who").textContent = S.picking ? "Name the killer" : "The line-up";
+    ticks();
+    $("boardTitle").textContent = S.picking ? "Who killed Victor Hale?" : G.title;
+    $("brief").replaceChildren(...(S.picking ? [] : G.brief.map(t => el("p", "", t))));
+    $("lineup").replaceChildren(...G.suspects.map(p => {
+      const b = el("button", "card"), face = el("div", "face"), meta = el("div", "meta");
+      if (p.still) face.style.backgroundImage = "url(" + p.still + ")";
+      meta.append(el("b", "", p.name), el("small", "", p.role),
+                  el("span", "prog", S.picking ? "Accuse" : !S.met[p.id] ? "Not seen yet" : asked(p) + " of " + p.questions.length + " asked"));
+      b.append(face, meta);
+      b.onclick = () => S.picking ? showDebrief(p) : enter(p);
+      return b;
+    }));
+    const seen = G.suspects.every(p => S.met[p.id]);
+    $("accuse").disabled = !seen && !S.picking;
+    $("accuse").textContent = S.picking ? "Back to the line-up" : "Name the killer";
+    $("accuse").onclick = () => { S.picking = !S.picking; showBoard(); };
+    $("boardHint").textContent = S.picking ? "Pick one. This ends the case." : seen ? "You can still go back to anyone first." : "Bring each of them in at least once first.";
+  }
+
+  function showFile(pick) {
+    const heard = ALL.filter(q => S.calls[q.id] && q.who !== P);
+    if (!heard.length) return $("file").replaceChildren(el("p", "hint", "Nothing yet. What the others tell you will be kept here."));
+    $("file").replaceChildren(...heard.map(q => {
+      const n = el(pick ? "button" : "div", "st");
+      n.append(el("b", "", q.who.name + ", " + q.who.role.toLowerCase()), el("i", "", q.label), el("span", "", "\u201c" + (caught(q) ? q.caught.text : q.text) + "\u201d"));
+      if (pick) n.onclick = () => pick(q.id);
+      return n;
+    }));
+  }
+
+  function showQuestions() {
+    S.busy = false;
+    showFile();
+    const list = el("div", "list");
+    P.questions.forEach(q => {
+      const done = S.calls[q.id], b = el("button", "q" + (done ? " asked" : ""), q.label);
+      if (done) b.append(el("span", "mark", caught(q) ? "Lie, proved" : done.call));
+      if (caught(q)) b.disabled = true; else b.onclick = () => ask(q);
+      list.append(b);
+    });
+    const out = el("button", "ghost", P.id === "pryce" ? "Send him out" : "Leave " + P.they[1] + " for now");
+    out.onclick = showBoard;
+    const left = asked(P) < P.questions.length;
+    $("left").replaceChildren(el("h2", "", "Your notebook"), list,
+      el("p", "hint", left ? "Ask in any order." : "You can ask again to change a call, once you have heard more from the others."), out);
+  }
+
+  async function ask(q) {
+    if (S.busy) return;
+    S.busy = true;
+    $("left").replaceChildren(el("h2", "", q.label), el("p", "hint", "Watch " + P.they[1] + " while " + P.they[0] + " answers, and after " + P.they[0] + " stops."));
+    await detective(q.ask, q.askAudio);
+    await playBeat(q, () => setTimeout(() => showCalls(q), 1100));
+  }
+
+  async function detective(text, voice) {
+    if (!voice) { await say("Detective", text, 0.5 + text.split(" ").length * 0.28); return wait(600); }
+    say("Detective", text, Math.max(0.4, voice.seconds - 0.2));
+    await speak(voice.audio);
+    await wait(450);
+  }
+
+  function showCalls(q) {
+    const calls = el("div", "calls");
+    [["Truth", "You believe " + P.they[1] + "."], ["Doubt", "It sounds wrong, but you can't prove it."], ["Lie", "A statement on file contradicts " + P.they[1] + "."]].forEach(([name, sub]) => {
+      const b = el("button", "call", name);
+      b.append(el("small", "", sub));
+      b.onclick = () => name === "Lie" ? showProof(q) : record(q, { call: name.toLowerCase() });
+      calls.append(b);
+    });
+    $("left").replaceChildren(el("h2", "", "Your call"), calls);
+  }
+
+  function showProof(q) {
+    const back = el("button", "link", "Back");
+    back.onclick = () => { showFile(); showCalls(q); };
+    $("left").replaceChildren(el("h2", "", "Lie"), el("p", "hint", "Pick the statement on file that proves it. If it isn't there yet, call doubt and come back."), back);
+    showFile(id => record(q, { call: "lie", proof: id }));
+  }
+
+  async function record(q, call) {
+    S.calls[q.id] = call;
+    ticks();
+    showFile();
+    if (caught(q)) {
+      $("left").replaceChildren(el("h2", "", q.label), el("p", "hint", "You have " + P.they[1] + "."));
+      await detective(q.caught.press, q.caught.pressAudio);
+      await playBeat(q.caught);
+      await wait(700);
+    } else if (call.call === "lie") {
+      await say("", cap(P.they[0]) + " looks at the statement, then back at you. " + cap(P.they[0]) + " says nothing.", 2.2);
+      await wait(1400);
+    }
+    hush();
+    showQuestions();
+  }
+
+  function points(q) {
+    const c = S.calls[q.id];
+    if (!c) return 0;
+    if (!q.lie) return c.call === "truth" ? 1 : 0;
+    if (c.call === "truth") return 0;
+    return caught(q) ? 2 : 1;
+  }
+
+  function showDebrief(pick) {
+    const right = pick.id === G.killer, killer = G.suspects.find(p => p.id === G.killer);
+    const total = ALL.reduce((n, q) => n + points(q), 0), most = ALL.reduce((n, q) => n + (q.lie ? 2 : 1), 0);
+    const again = el("button", "go", "Play again");
+    again.onclick = () => { S.calls = {}; S.met = {}; S.picking = false; showBoard(); };
+    const parts = [el("h1", "", right ? "You got " + killer.they[1] + "." : "Wrong. " + pick.name + " didn't do it."),
+                   el("p", "", (right ? "" : "It was " + killer.name + ". ") + G.reveal),
+                   el("p", "hint", "Your case: " + total + " of " + most + " points.")];
+    G.suspects.forEach(p => {
+      parts.push(el("h2", "", p.name));
+      p.questions.forEach(q => {
+        const c = S.calls[q.id], r = el("div", "row");
+        r.append(el("span", "", q.label + ": " + (c ? "you called " + c.call + (c.proof ? ", with " + byId[c.proof].who.short + "'s statement" : "") : "not asked")),
+                 el("span", "was" + (q.lie ? " lie" : ""), q.lie ? "A lie" : "The truth"), el("span", "pts", "+" + points(q)), el("q", "", q.text));
+        parts.push(r);
+      });
+    });
+    parts.push(again);
+    $("board").hidden = true;
+    $("who").textContent = "Case closed";
+    $("debrief").replaceChildren(...parts);
+    $("debrief").hidden = false;
+    scrollTo(0, 0);
+  }
+
+  async function enter(p) {
+    P = p;
+    const first = !S.met[p.id], v = $("clip");
+    S.met[p.id] = true;
+    $("board").hidden = true; $("stage").hidden = false;
+    $("who").textContent = p.name;
+    ticks();
+    $("still").src = p.still || "";
+    $("still").alt = p.name + ", seated, looking at someone off camera";
+    if (p.idle) $("idle").src = p.idle; else $("idle").removeAttribute("src");
+    v.removeAttribute("src"); v.dataset.src = "";
+    if (first && p.opening.clip) { v.dataset.src = p.opening.clip; v.src = p.opening.clip; v.load(); }
+    door();
+    await wait(first ? 2300 : 900);
+    $("stage").dataset.lit = "1";
+    if (p.idle) $("idle").play().catch(() => {});
+    if (first) {
+      await say("", p.place, 1.6);
+      await wait(2600);
+      await playBeat(p.opening);
+      await wait(500);
+      hush();
+    }
+    if (P !== p) return;
+    $("desk").hidden = false;
+    showQuestions();
+  }
+
+  $("caseTitle").textContent = G.title;
+  showBoard();
+})();
+</script>
+</body>
+</html>
